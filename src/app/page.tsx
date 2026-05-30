@@ -1,4 +1,14 @@
-import { ChevronDown, Percent, Tag, DollarSign, GraduationCap, TrendingUp } from "lucide-react";
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+import {
+  ChevronDown,
+  Percent,
+  Tag,
+  DollarSign,
+  GraduationCap,
+  TrendingUp,
+} from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import AdBanner from "@/components/AdBanner";
@@ -9,7 +19,28 @@ import GradeCalculator from "@/components/calculators/GradeCalculator";
 import MarkupCalculator from "@/components/calculators/MarkupCalculator";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// JSON-LD Schemas
+// Types & constants
+// ─────────────────────────────────────────────────────────────────────────────
+
+type CalcId = "basic" | "discount" | "tip-tax" | "grade" | "markup";
+
+const CALC_TABS: { id: CalcId; label: string; Icon: React.FC<{ className?: string; "aria-hidden"?: boolean }> }[] = [
+  { id: "basic",    label: "Basic %",   Icon: Percent       },
+  { id: "discount", label: "Discounts", Icon: Tag           },
+  { id: "tip-tax",  label: "Tip & Tax", Icon: DollarSign    },
+  { id: "grade",    label: "Grades",    Icon: GraduationCap },
+  { id: "markup",   label: "Markup",    Icon: TrendingUp    },
+];
+
+const VALID_IDS = CALC_TABS.map((t) => t.id);
+
+function hashToCalcId(hash: string): CalcId {
+  const id = hash.replace("#", "") as CalcId;
+  return VALID_IDS.includes(id) ? id : "basic";
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// JSON-LD schemas (still rendered as static script tags on first paint)
 // ─────────────────────────────────────────────────────────────────────────────
 
 const faqSchema = {
@@ -61,11 +92,7 @@ const webAppSchema = {
   applicationCategory: "UtilitiesApplication",
   operatingSystem: "Web",
   browserRequirements: "Requires JavaScript",
-  offers: {
-    "@type": "Offer",
-    price: "0",
-    priceCurrency: "USD",
-  },
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
   featureList: [
     "Basic percentage calculator",
     "Discount and sale price calculator",
@@ -76,19 +103,7 @@ const webAppSchema = {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Jump-to links data
-// ─────────────────────────────────────────────────────────────────────────────
-
-const JUMP_LINKS = [
-  { href: "#basic",   label: "Basic %",    Icon: Percent       },
-  { href: "#discount",label: "Discounts",  Icon: Tag           },
-  { href: "#tip-tax", label: "Tip & Tax",  Icon: DollarSign    },
-  { href: "#grade",   label: "Grades",     Icon: GraduationCap },
-  { href: "#markup",  label: "Markup",     Icon: TrendingUp    },
-] as const;
-
-// ─────────────────────────────────────────────────────────────────────────────
-// FAQ data
+// FAQ accordion data
 // ─────────────────────────────────────────────────────────────────────────────
 
 const FAQ_ITEMS = [
@@ -97,15 +112,14 @@ const FAQ_ITEMS = [
     answer: (
       <>
         <p>
-          A <strong>percentage</strong> is a number expressed as a fraction of 100,
-          represented by the symbol <strong>%</strong>. For example, 75% means 75 out
-          of every 100, or three-quarters of a whole.
+          A <strong>percentage</strong> is a number expressed as a fraction of
+          100, represented by the symbol <strong>%</strong>. For example, 75%
+          means 75 out of every 100, or three-quarters of a whole.
         </p>
         <p className="mt-2">
-          To convert a decimal to a percentage, multiply by 100 (e.g., 0.75 × 100 =
-          75%). To convert a percentage back to a decimal, divide by 100. Percentages
-          appear everywhere — sale discounts, tax rates, exam scores, and interest
-          rates all use them.
+          To convert a decimal to a percentage, multiply by 100 (e.g., 0.75 ×
+          100 = 75%). Percentages appear everywhere — sale discounts, tax rates,
+          exam scores, and interest rates all use them.
         </p>
         <p className="mt-2 font-mono text-sm bg-slate-100 rounded-lg px-3 py-2 text-slate-700 inline-block">
           Percentage formula: (Part ÷ Whole) × 100
@@ -118,8 +132,8 @@ const FAQ_ITEMS = [
     answer: (
       <>
         <p>
-          To find <strong>X% of a number Y</strong>, convert the percentage to a
-          decimal and multiply:
+          To find <strong>X% of a number Y</strong>, convert the percentage to
+          a decimal and multiply:
         </p>
         <p className="mt-2 font-mono text-sm bg-slate-100 rounded-lg px-3 py-2 text-slate-700 inline-block">
           Result = (X ÷ 100) × Y
@@ -129,11 +143,22 @@ const FAQ_ITEMS = [
         </p>
         <ol className="mt-1.5 space-y-1 text-sm list-decimal list-inside">
           <li>Convert to decimal: 15 ÷ 100 = 0.15</li>
-          <li>Multiply: 0.15 × 200 = <strong>30</strong></li>
+          <li>
+            Multiply: 0.15 × 200 = <strong>30</strong>
+          </li>
         </ol>
         <p className="mt-2 text-slate-500 text-sm">
-          Use the <a href="#basic" className="text-blue-600 hover:underline">Basic % Calculator</a> above
-          to do this instantly.
+          Use the{" "}
+          <button
+            onClick={() => {
+              /* handled by parent via hash */
+              window.location.hash = "basic";
+            }}
+            className="text-blue-600 hover:underline"
+          >
+            Basic % Calculator
+          </button>{" "}
+          above to do this instantly.
         </p>
       </>
     ),
@@ -143,8 +168,8 @@ const FAQ_ITEMS = [
     answer: (
       <>
         <p>
-          The <strong>percentage change formula</strong> measures how much a value
-          increased or decreased relative to its original amount:
+          The <strong>percentage change formula</strong> measures how much a
+          value increased or decreased relative to its original amount:
         </p>
         <p className="mt-2 font-mono text-sm bg-slate-100 rounded-lg px-3 py-2 text-slate-700 inline-block">
           % Change = ((New − Old) ÷ |Old|) × 100
@@ -155,13 +180,10 @@ const FAQ_ITEMS = [
         <ol className="mt-1.5 space-y-1 text-sm list-decimal list-inside">
           <li>Find the difference: $65 − $50 = $15</li>
           <li>Divide by the original: $15 ÷ $50 = 0.30</li>
-          <li>Multiply by 100: 0.30 × 100 = <strong>30% increase</strong></li>
+          <li>
+            Multiply by 100: 0.30 × 100 = <strong>30% increase</strong>
+          </li>
         </ol>
-        <p className="mt-2 text-slate-500 text-sm">
-          A negative result means a decrease. Our{" "}
-          <a href="#basic" className="text-blue-600 hover:underline">% Change calculator</a>{" "}
-          handles both automatically.
-        </p>
       </>
     ),
   },
@@ -170,8 +192,8 @@ const FAQ_ITEMS = [
     answer: (
       <>
         <p>
-          Both <strong>markup</strong> and <strong>gross margin</strong> express profit
-          as a percentage, but they use different baselines:
+          Both <strong>markup</strong> and <strong>gross margin</strong> express
+          profit as a percentage, but they use different baselines:
         </p>
         <div className="mt-3 grid sm:grid-cols-2 gap-3">
           <div className="bg-slate-100 rounded-xl p-3 text-sm">
@@ -182,31 +204,59 @@ const FAQ_ITEMS = [
           <div className="bg-slate-100 rounded-xl p-3 text-sm">
             <p className="font-semibold text-slate-800 mb-1">Gross Margin</p>
             <p className="font-mono text-slate-700">Profit ÷ Revenue × 100</p>
-            <p className="text-slate-500 mt-1">Measured against what you charged</p>
+            <p className="text-slate-500 mt-1">
+              Measured against what you charged
+            </p>
           </div>
         </div>
         <p className="mt-3 text-sm">
-          A product costing <strong>$40</strong> that sells for <strong>$60</strong> has a{" "}
-          <strong>50% markup</strong> but only a <strong>33.3% gross margin</strong> —
-          the same $20 profit expressed two different ways. Retailers usually think in
-          margin; manufacturers typically use markup.
+          A product costing <strong>$40</strong> that sells for{" "}
+          <strong>$60</strong> has a <strong>50% markup</strong> but only a{" "}
+          <strong>33.3% gross margin</strong> — the same $20 profit expressed
+          two different ways.
         </p>
       </>
     ),
   },
-] as const;
+];
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Page
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function HomePage() {
+  const [activeCalc, setActiveCalc] = useState<CalcId>("basic");
+  // Tracks whether we've already skipped the first hash write (mount)
+  const skipFirstHashWrite = useRef(true);
+
+  // Restore from hash on mount; stay in sync with back/forward navigation
+  useEffect(() => {
+    const sync = () => setActiveCalc(hashToCalcId(window.location.hash));
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+
+  // Write hash whenever the active tab changes — but skip the initial mount
+  // so we never overwrite a bookmark URL the user arrived with
+  useEffect(() => {
+    if (skipFirstHashWrite.current) {
+      skipFirstHashWrite.current = false;
+      return;
+    }
+    window.location.hash = activeCalc;
+  }, [activeCalc]);
+
+  function switchCalc(id: CalcId) {
+    setActiveCalc(id); // hash is updated by the effect above
+  }
+
   return (
     <>
       <Header />
 
       <main className="flex-1">
-        {/* ── Hero ── */}
+        {/* ── Hero ─────────────────────────────────────────────────────────── */}
         <div className="bg-gradient-to-b from-slate-50 to-white border-b border-slate-100">
           <div className="max-w-5xl mx-auto px-4 pt-10 sm:pt-14 pb-6 text-center">
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight mb-4 leading-tight">
@@ -216,61 +266,66 @@ export default function HomePage() {
             <p className="text-lg sm:text-xl font-medium text-slate-600 mb-3">
               Fast, free percentage calculators for everyday math
             </p>
-            <p className="text-sm sm:text-base text-slate-500 max-w-2xl mx-auto leading-relaxed mb-8">
-              From finding sale discounts and splitting restaurant bills to calculating
-              exam grades and pricing products — our free online percentage calculator
-              gives you instant, accurate answers with step-by-step explanations.
+            <p className="text-sm sm:text-base text-slate-500 max-w-2xl mx-auto leading-relaxed">
+              From finding sale discounts and splitting restaurant bills to
+              calculating exam grades and pricing products — instant, accurate
+              answers with step-by-step explanations.
             </p>
-
-            {/* Jump-to pills */}
-            <nav
-              className="flex flex-wrap justify-center gap-2 mb-8"
-              aria-label="Jump to calculator"
-            >
-              {JUMP_LINKS.map(({ href, label, Icon }) => (
-                <a
-                  key={href}
-                  href={href}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-semibold text-slate-700 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 transition-colors"
-                >
-                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                  {label}
-                </a>
-              ))}
-            </nav>
           </div>
-
           {/* Leaderboard ad — desktop only */}
-          <div className="hidden md:block max-w-5xl mx-auto px-4 pb-8">
+          <div className="hidden md:block max-w-5xl mx-auto px-4 pb-6">
             <AdBanner slot="hero-leaderboard" format="leaderboard" />
           </div>
         </div>
 
-        {/* ── Calculators ── */}
-        <div className="max-w-5xl mx-auto px-4 py-10 space-y-10">
-          <BasicPercentage />
+        {/* ── Sticky tab bar ───────────────────────────────────────────────── */}
+        <div className="sticky top-16 z-40 bg-white border-b border-slate-200 shadow-sm">
+          <nav
+            className="max-w-5xl mx-auto px-4 py-3 flex gap-2 overflow-x-auto no-scrollbar"
+            aria-label="Select calculator"
+            role="tablist"
+          >
+            {CALC_TABS.map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={activeCalc === id}
+                onClick={() => switchCalc(id)}
+                className={[
+                  "shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",
+                  activeCalc === id
+                    ? "bg-blue-600 text-white shadow-sm"
+                    : "bg-white border border-slate-200 text-slate-600 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700",
+                ].join(" ")}
+              >
+                <Icon className="h-3.5 w-3.5" aria-hidden={true} />
+                {label}
+              </button>
+            ))}
+          </nav>
+        </div>
 
-          <AdBanner slot="between-1" format="auto" />
+        {/* ── Active calculator ────────────────────────────────────────────── */}
+        <div className="max-w-5xl mx-auto px-4 pt-8 pb-4">
+          {/* key causes remount on switch → triggers .calc-enter animation and resets inputs */}
+          <div key={activeCalc} className="calc-enter">
+            {activeCalc === "basic"    && <BasicPercentage />}
+            {activeCalc === "discount" && <DiscountCalculator />}
+            {activeCalc === "tip-tax"  && <TipTaxCalculator />}
+            {activeCalc === "grade"    && <GradeCalculator />}
+            {activeCalc === "markup"   && <MarkupCalculator />}
+          </div>
 
-          <DiscountCalculator />
+          {/* Single ad unit below whichever calculator is active */}
+          <div className="mt-6">
+            <AdBanner slot="below-calc" format="auto" />
+          </div>
 
-          <AdBanner slot="between-2" format="auto" />
-
-          <TipTaxCalculator />
-
-          <AdBanner slot="between-3" format="auto" />
-
-          <GradeCalculator />
-
-          <AdBanner slot="between-4" format="auto" />
-
-          <MarkupCalculator />
-
-          {/* ── FAQ / SEO section ── */}
+          {/* ── FAQ / SEO section ─────────────────────────────────────────── */}
           <section
             id="faq"
             aria-labelledby="faq-heading"
-            className="pt-6 border-t border-slate-200"
+            className="mt-12 pt-8 border-t border-slate-200"
           >
             <h2
               id="faq-heading"
@@ -279,7 +334,7 @@ export default function HomePage() {
               How to Calculate Percentages
             </h2>
             <p className="text-slate-500 mb-8 text-sm sm:text-base">
-              Common percentage questions answered — with formulas and worked examples.
+              Common percentage questions — with formulas and worked examples.
             </p>
 
             <div className="space-y-3">
@@ -305,19 +360,18 @@ export default function HomePage() {
             </div>
           </section>
 
-          {/* Bottom leaderboard */}
-          <AdBanner slot="bottom-leaderboard" format="leaderboard" />
+          <div className="mt-10">
+            <AdBanner slot="bottom-leaderboard" format="leaderboard" />
+          </div>
         </div>
       </main>
 
       <Footer />
 
-      {/* JSON-LD — FAQPage schema */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
-      {/* JSON-LD — WebApplication schema */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(webAppSchema) }}

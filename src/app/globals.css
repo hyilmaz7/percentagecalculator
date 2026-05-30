@@ -8,8 +8,8 @@
 
 html {
   scroll-behavior: smooth;
-  /* Offset smooth-scroll targets to clear the sticky header (~64px) */
-  scroll-padding-top: 80px;
+  /* Offset scroll targets to clear sticky header (64px) + tab bar (~52px) */
+  scroll-padding-top: 130px;
 }
 
 /* Remove default disclosure triangle from <summary> elements */
@@ -17,6 +17,25 @@ summary {
   list-style: none;
 }
 summary::-webkit-details-marker {
+  display: none;
+}
+
+/* ── Calculator tab fade-in ────────────────────────────────────────────────── */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0);   }
+}
+
+.calc-enter {
+  animation: fadeIn 0.2s ease-out;
+}
+
+/* ── Hide scrollbar (keep scroll functionality) ────────────────────────────── */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
   display: none;
 }
 
